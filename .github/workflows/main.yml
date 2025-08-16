@@ -1,0 +1,48 @@
+name: setup-ngrok
+
+on: 
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+    - name: Download ngrok
+      run: |
+        Invoke-WebRequest https://bin.equinox.io/c/4VmDzA7iaHb/ngrok-stable-windows-amd64.zip -OutFile ngrok.zip
+        Expand-Archive ngrok.zip
+        Copy-Item .\ngrok.exe C:\Windows\System32\ngrok.exe
+
+    - name: Auth ngrok
+      run: ngrok authtoken $Env:NGROK_AUTH_TOKEN
+      env:
+        NGROK_AUTH_TOKEN: ${{ secrets.NGROK_AUTH_TOKEN }}
+
+    - name: Start ngrok TCP tunnel
+      run: Start-Process ngrok -ArgumentList "tcp 3389" -NoNewWindow
+
+    - name: Wait for ngrok
+      run: Start-Sleep -s 15
+
+    - name: Show RDP Connection Info
+      run: |
+        $url = (Get-Content ngrok.log | Select-String "tcp://").Line
+        echo "==================================="
+        echo "✅ Use this in your RDP client:"
+        echo "🌍 $url"
+        echo "👤 Username: runneradmin"
+        echo "🔑 Password: P@ssw0rd!"
+        echo "==================================="
+
+    - name: Enable RDP
+      run: |
+        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+        Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+        net user runneradmin P@ssw0rd!
+
+    - name: Keep Alive
+      run: |
+        for ($i = 0; $i -lt 72; $i++) {
+          Write-Output "⏳ Still alive... $i hours"
+          Start-Sleep -Seconds 3600
+        }
